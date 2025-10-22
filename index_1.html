@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VR Group - Inspired Interactive Experience</title>
+
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Load Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Load Three.js library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- Configure Tailwind -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        'brand': { // Dark Theme Colors
+                           'primary': '#1a202c', // Dark Slate/Charcoal
+                           'secondary': '#2d3748', // Slightly Lighter Slate
+                           'tertiary': '#4a5568',  // Mid-tone gray for borders/dividers
+                           'text': '#e2e8f0',     // Light text
+                           'text-muted': '#a0aec0', // Muted text
+                        },
+                        'accent': {
+                            'yellow': '#facc15', // Vibrant Yellow
+                            'yellow-dark': '#eab308', // Darker Yellow
+                            'red': '#ef4444',     // Vibrant Red
+                            'red-dark': '#dc2626',   // Darker Red
+                        },
+                    },
+                    animation: {
+                        'fade-in-up': 'fadeInUp 1s ease-out forwards',
+                        'subtle-pulse': 'subtlePulse 2.5s infinite ease-in-out', // For glowing button
+                        'infinityScroll': 'infinityScroll 30s linear infinite', // Adjusted duration
+                    },
+                    keyframes: {
+                        fadeInUp: {
+                            '0%': { opacity: '0', transform: 'translateY(20px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        },
+                        subtlePulse: { // Keyframe for button glow
+                           '0%, 100%': { boxShadow: '0 0 0 0 rgba(250, 204, 21, 0.4)' }, // accent.yellow with opacity
+                           '70%': { boxShadow: '0 0 0 10px rgba(250, 204, 21, 0)' },
+                        },
+                         infinityScroll: { // Keyframe for scrolling text
+                             '0%': { transform: 'translateX(0)' },
+                             '100%': { transform: 'translateX(-50%)' }, // Translate by half the width (two copies)
+                         },
+                    }
+                }
+            }
+        }
+    </script>
+     <!-- Load the typography plugin via the CDN URL parameter -->
+    <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            background-color: #1a202c; /* brand.primary */
+            color: #e2e8f0; /* brand.text */
+        }
+        /* Hero Section Styles */
+        #hero-section { position: relative; width: 100%; height: 85vh; overflow: hidden; background-color: #1a202c; }
+        #hero-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        .hero-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(rgba(10, 15, 25, 0.85), rgba(10, 15, 25, 0.75)); z-index: 2; }
+        .hero-content { position: relative; z-index: 3; opacity: 0; animation: fadeInUp 1.5s ease-out 0.5s forwards; }
+
+         /* Scrolling text banner at bottom of hero */
+        .scrolling-text-container {
+            position: absolute;
+            bottom: 30px;
+            left: 0;
+            width: 100%;
+            overflow: hidden;
+            z-index: 4;
+            pointer-events: none;
+             mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+            -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+        }
+         .scrolling-text-content {
+            display: flex;
+            width: fit-content;
+            animation: infinityScroll 30s linear infinite; /* Matched duration in config */
+         }
+         .scrolling-text-content ul {
+            display: flex;
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            white-space: nowrap;
+            flex-shrink: 0;
+         }
+         .scrolling-text-content li {
+            position: relative;
+            padding: 0 1.5rem;
+            font-size: 0.875rem;
+            font-weight: 500;
+            color: #a0aec0; /* brand.text-muted */
+            letter-spacing: 0.025em;
+         }
+         /* Dot separator */
+         .scrolling-text-content li:not(:first-child)::before {
+            content: '•';
+            position: absolute;
+            left: 0.5rem;
+            color: #4a5568; /* brand.tertiary */
+         }
+
+
+        /* About Section 3D Canvas */
+        #about-3d-container { min-height: 400px; position: relative; }
+        #about-canvas { width: 100%; height: 100%; min-height: 400px; display: block; cursor: grab; }
+        #about-canvas:active { cursor: grabbing; }
+
+        /* Scroll Reveal */
+        .reveal { opacity: 0; transform: translateY(40px); transition: opacity 0.9s ease-out, transform 0.9s ease-out; }
+        .reveal-visible { opacity: 1; transform: translateY(0); }
+
+        /* Stats Section */
+        #stats-section { background-attachment: fixed; background-position: center; background-repeat: no-repeat; background-size: cover; position: relative; }
+        #stats-section::before { content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0; background-color: rgba(26, 32, 44, 0.92); z-index: 1; }
+        #stats-section > div { position: relative; z-index: 2; }
+
+        /* Image Fallback */
+        img[onerror] { display: block; position: relative; background-color: #2d3748; width: 100%; min-height: 200px; }
+        img[onerror]::before { content: 'Image unavailable'; position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #a0aec0; }
+
+        /* Card Hover */
+        .sector-card { background-color: #2d3748; }
+        .sector-card:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.4); }
+        .sector-card:hover img { transform: scale(1.03); }
+        .sector-card img { transition: transform 0.4s ease-out; }
+
+        /* Brand Logo Hover */
+        .brand-logo { transition: transform 0.3s ease-out, filter 0.3s ease-out; filter: brightness(0.7) grayscale(30%); }
+        .brand-logo:hover { transform: scale(1.1); filter: brightness(1) grayscale(0%); }
+
+        /* Footer Border */
+        footer { border-image: linear-gradient(to right, #eab308, #facc15, #eab308) 1; }
+
+        /* Page Switching */
+        .page-content { display: none; min-height: 60vh; animation: pageFadeIn 0.5s ease-out forwards; }
+        .page-content.active { display: block; }
+        @keyframes pageFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Active Nav Link */
+        .nav-link.active { color: #eab308; font-weight: 600; }
+
+        /* Glowing Button Effect */
+        .glowing-button {
+             animation: subtlePulse 2.5s infinite ease-in-out;
+        }
+
+        /* Mobile Menu Transitions */
+        #mobile-menu {
+             transition: transform 0.3s ease-in-out;
+        }
+        #mobile-menu.translate-x-0 { /* State when visible */
+            transform: translateX(0);
+        }
+        #mobile-menu.-translate-x-full { /* State when hidden */
+            transform: translateX(-100%);
+        }
+
+    </style>
+</head>
+<body class="bg-brand-primary text-brand-text antialiased">
+
+    <!-- Header (remains white for contrast) -->
+    <header class="bg-white shadow-md sticky top-0 z-50 transition-shadow duration-300">
+        <nav class="container mx-auto px-6 py-4 flex justify-between items-center">
+            <a href="#" onclick="showPage('home-page'); return false;" class="text-3xl font-bold text-gray-800 transition-colors hover:text-accent-yellow-dark">VR Group</a>
+            <div class="hidden md:flex space-x-8" id="desktop-nav">
+                <a href="#" onclick="showPage('home-page'); return false;" data-page="home-page" class="nav-link text-gray-700 hover:text-accent-yellow-dark transition-colors font-medium text-lg active">Home</a>
+                <a href="#" onclick="showPage('about-page'); return false;" data-page="about-page" class="nav-link text-gray-700 hover:text-accent-yellow-dark transition-colors font-medium text-lg">About Us</a>
+                <a href="#" onclick="showPage('sectors-page'); return false;" data-page="sectors-page" class="nav-link text-gray-700 hover:text-accent-yellow-dark transition-colors font-medium text-lg">Our Sectors</a>
+                <a href="#" onclick="showPage('brands-page'); return false;" data-page="brands-page" class="nav-link text-gray-700 hover:text-accent-yellow-dark transition-colors font-medium text-lg">Our Brands</a>
+                <a href="#" onclick="showPage('contact-page'); return false;" data-page="contact-page" class="nav-link text-gray-700 hover:text-accent-yellow-dark transition-colors font-medium text-lg">Contact</a>
+            </div>
+            <button id="menu-button" class="md:hidden p-2 rounded-md text-gray-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-accent-yellow-dark"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7" /></svg></button>
+        </nav>
+        <!-- Mobile Menu -->
+         <div id="mobile-menu" class="hidden md:hidden fixed inset-0 bg-white z-[60] p-6 transform -translate-x-full"> {/* Start hidden off-screen */}
+            <div class="flex justify-between items-center mb-8"><span class="text-3xl font-bold text-gray-800">VR Group</span><button id="close-button" class="p-2 rounded-md text-gray-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-accent-yellow-dark"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg></button></div>
+            <div class="flex flex-col space-y-6 text-center mt-16" id="mobile-nav">
+                 <a href="#" onclick="showPage('home-page'); return false;" data-page="home-page" class="mobile-link nav-link text-3xl text-gray-700 hover:text-accent-yellow-dark transition-colors font-medium active">Home</a>
+                 <a href="#" onclick="showPage('about-page'); return false;" data-page="about-page" class="mobile-link nav-link text-3xl text-gray-700 hover:text-accent-yellow-dark transition-colors font-medium">About Us</a>
+                 <a href="#" onclick="showPage('sectors-page'); return false;" data-page="sectors-page" class="mobile-link nav-link text-3xl text-gray-700 hover:text-accent-yellow-dark transition-colors font-medium">Our Sectors</a>
+                 <a href="#" onclick="showPage('brands-page'); return false;" data-page="brands-page" class="mobile-link nav-link text-3xl text-gray-700 hover:text-accent-yellow-dark transition-colors font-medium">Our Brands</a>
+                 <a href="#" onclick="showPage('contact-page'); return false;" data-page="contact-page" class="mobile-link nav-link text-3xl text-gray-700 hover:text-accent-yellow-dark transition-colors font-medium">Contact</a>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main id="main-content">
+
+        <!-- Home Page Content -->
+        <div id="home-page" class="page-content active">
+            <!-- Hero Section with 3D Canvas -->
+            <section id="hero-section">
+                <canvas id="hero-canvas"></canvas>
+                <div class="hero-overlay flex items-center justify-center text-white text-center">
+                    <div class="hero-content container mx-auto px-6">
+                        <h1 class="text-4xl md:text-6xl lg:text-7xl font-extrabold mb-4 leading-tight drop-shadow-md">Welcome to <span class="text-accent-yellow">VR Group</span></h1>
+                        <p class="text-lg md:text-2xl text-slate-200 max-w-3xl mx-auto mb-8 drop-shadow-sm">A diverse family of brands in hospitality, retail, and construction, committed to quality and community.</p>
+                        <a href="#" onclick="showPage('sectors-page'); return false;" class="glowing-button bg-accent-yellow text-brand-primary font-bold py-3 px-8 rounded-lg text-lg hover:bg-accent-yellow-dark transition-all transform hover:scale-105 shadow-lg">Explore Our Sectors</a>
+                    </div>
+                </div>
+                 <!-- Scrolling Text Banner -->
+                 <div class="scrolling-text-container">
+                    <div class="scrolling-text-content">
+                        <!-- Content repeated for seamless scroll -->
+                        <ul>
+                            <li>Hospitality</li>
+                            <li>Retail Excellence</li>
+                            <li>Supermarkets</li>
+                            <li>Quality Construction</li>
+                            <li>Community Focused</li>
+                            <li>Innovative Services</li>
+                            <li>Melbourne</li>
+                            <li>Tasmania</li>
+                        </ul>
+                         <ul>
+                            <li>Hospitality</li>
+                            <li>Retail Excellence</li>
+                            <li>Supermarkets</li>
+                            <li>Quality Construction</li>
+                            <li>Community Focused</li>
+                            <li>Innovative Services</li>
+                            <li>Melbourne</li>
+                            <li>Tasmania</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+            <!-- Mini About Section for Home -->
+            <section class="py-16 md:py-20 bg-brand-secondary">
+                <div class="container mx-auto px-6 grid md:grid-cols-2 gap-10 items-center">
+                     <div class="reveal"><img src="https://vr-group.com.au/wp-content/uploads/elementor/thumbs/WhatsApp-Image-2025-06-06-at-6.28.08-PM-r6wvundpr9xcy6aehx1olqrp36mtt0yq21mfiixo48.jpeg" alt="VR Group office interior" class="rounded-lg shadow-xl w-full" onerror="this.onerror=null;this.src='https://placehold.co/700x500/4a5568/a0aec0?text=About+VR+Group';"></div>
+                     <div class="prose prose-lg max-w-none reveal text-brand-text">
+                         <span class="text-accent-yellow-dark font-semibold uppercase tracking-wider">Who We Are</span>
+                         <h2 class="text-3xl font-bold text-brand-text mt-2 mb-4">Driven by Passion & Progress</h2>
+                         <p>VR Group is a dynamic Australian business collective operating across Melbourne and Tasmania. We specialize in delivering exceptional experiences in food, retail, and construction.</p>
+                         <p>Our commitment lies in fostering community connections, upholding quality standards, and continuously innovating.</p>
+                         <a href="#" onclick="showPage('about-page'); return false;" class="glowing-button inline-block mt-4 bg-accent-red text-white font-semibold py-2 px-6 rounded-md hover:bg-accent-red-dark transition-colors no-underline">Learn More About Us</a>
+                     </div>
+                </div>
+            </section>
+             <!-- Mini Sectors Preview for Home -->
+            <section class="py-16 md:py-20 bg-brand-primary">
+                <div class="container mx-auto px-6">
+                    <div class="text-center max-w-2xl mx-auto mb-12 reveal"><span class="text-accent-red font-semibold uppercase tracking-wider">Our Focus</span><h2 class="text-3xl font-bold text-brand-text mt-2">Core Business Areas</h2></div>
+                    <div class="grid md:grid-cols-3 gap-8">
+                        <div class="reveal bg-brand-secondary p-6 rounded-lg shadow-md text-center"><h3 class="text-xl font-semibold text-brand-text mb-2">Food & Hospitality</h3><p class="text-brand-text-muted text-sm">Crafting dining experiences with passion.</p></div>
+                        <div class="reveal bg-brand-secondary p-6 rounded-lg shadow-md text-center" style="transition-delay: 150ms;"><h3 class="text-xl font-semibold text-brand-text mb-2">Retail & Supermarkets</h3><p class="text-brand-text-muted text-sm">Serving communities with everyday essentials.</p></div>
+                         <div class="reveal bg-brand-secondary p-6 rounded-lg shadow-md text-center" style="transition-delay: 300ms;"><h3 class="text-xl font-semibold text-brand-text mb-2">Construction & Services</h3><p class="text-brand-text-muted text-sm">Building quality spaces for growth.</p></div>
+                    </div>
+                     <div class="text-center mt-12 reveal"><a href="#" onclick="showPage('sectors-page'); return false;" class="inline-block bg-brand-tertiary text-white font-semibold py-2 px-6 rounded-md hover:bg-brand-secondary transition-colors">Explore All Sectors</a></div>
+                </div>
+            </section>
+        </div>
+
+        <!-- About Page Content -->
+        <div id="about-page" class="page-content">
+             <section id="about" class="py-16 md:py-24 bg-brand-secondary overflow-hidden">
+                <div class="container mx-auto px-6">
+                    <div class="text-center max-w-3xl mx-auto mb-16 reveal">
+                         <span class="text-accent-yellow-dark font-semibold uppercase tracking-wider">About VR Group</span>
+                         <h1 class="text-4xl md:text-5xl font-bold text-brand-text mt-2 mb-4">Our Story: Passion, Progress, People</h1>
+                         <p class="text-xl text-brand-text-muted leading-relaxed">Discover the journey and values that drive VR Group forward across Melbourne, Tasmania, and beyond.</p>
+                    </div>
+                    <div class="grid md:grid-cols-2 gap-12 items-center mb-16">
+                        <div class="prose prose-lg max-w-none reveal text-brand-text">
+                            <h2 class="text-3xl font-bold text-brand-text mt-0 mb-6">A Growing Force in Australian Business</h2>
+                            <p class="text-xl leading-relaxed">VR Group is a diverse and growing business group based in Melbourne and Tasmania, proudly operating restaurants, supermarkets, and construction services.</p>
+                            <p>Built on values of trust, quality, and community, we focus on delivering excellent customer experiences through great food, friendly service, and dependable operations. Our journey reflects passion, progress, and a strong commitment to the people and communities we serve.</p>
+                             <ul class="space-y-3 mt-8 list-none p-0">
+                                <li class="flex items-center"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-accent-yellow-dark mr-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" /></svg><span class="font-medium text-lg text-brand-text">Unwavering Trust</span></li>
+                                <li class="flex items-center"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-accent-yellow-dark mr-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg><span class="font-medium text-lg text-brand-text">Commitment to Quality</span></li>
+                                <li class="flex items-center"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-accent-yellow-dark mr-3 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" /></svg><span class="font-medium text-lg text-brand-text">Focus on Community</span></li>
+                            </ul>
+                        </div>
+                         <div id="about-3d-container" class="reveal rounded-lg shadow-xl overflow-hidden bg-gradient-to-br from-brand-secondary to-brand-primary">
+                            <canvas id="about-canvas"></canvas>
+                        </div>
+                    </div>
+                     <section id="stats-section" class="py-20 md:py-32 text-brand-text mt-16 rounded-lg shadow-inner" style="background-image: url('https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80');">
+                        <div class="container mx-auto px-6"> <div class="grid md:grid-cols-3 gap-12 text-center"> <div class="reveal"><span class="text-5xl lg:text-6xl font-extrabold text-accent-yellow block mb-2">15+</span><p class="text-xl text-brand-text-muted">Years of Business Excellence</p></div> <div class="reveal" style="transition-delay: 150ms;"><span class="text-5xl lg:text-6xl font-extrabold text-accent-yellow block mb-2">20+</span><p class="text-xl text-brand-text-muted">Locations Across Australia</p></div> <div class="reveal" style="transition-delay: 300ms;"><span class="text-5xl lg:text-6xl font-extrabold text-accent-yellow block mb-2">Thousands</span><p class="text-xl text-brand-text-muted">Happy Customers Served Daily</p></div> </div> </div>
+                    </section>
+                </div>
+            </section>
+        </div>
+
+        <!-- Sectors Page Content -->
+        <div id="sectors-page" class="page-content">
+             <section id="sectors" class="py-16 md:py-24 bg-brand-primary">
+                 <div class="container mx-auto px-6">
+                     <div class="text-center max-w-3xl mx-auto mb-16 reveal">
+                         <span class="text-accent-red font-semibold uppercase tracking-wider">What We Do</span>
+                         <h1 class="text-4xl md:text-5xl font-bold text-brand-text mt-2 mb-4">Our Core Sectors</h1>
+                         <p class="text-xl text-brand-text-muted leading-relaxed">Delivering quality food, trusted retail, and convenient everyday experiences through dedication and passion across diverse industries.</p>
+                     </div>
+                     <div class="grid md:grid-cols-3 gap-8">
+                        <div class="reveal sector-card bg-brand-secondary rounded-lg shadow-lg overflow-hidden transition-all duration-300 hover:shadow-2xl hover:-translate-y-2 group flex flex-col"><div class="overflow-hidden rounded-t-lg"><img src="https://vr-group.com.au/wp-content/uploads/2025/06/WhatsApp-Image-2025-06-06-at-7.44.29-PM.jpeg" alt="Food and Hospitality" class="w-full h-56 object-cover transform transition-transform duration-500 group-hover:scale-110" onerror="this.onerror=null;this.src='https://placehold.co/600x400/facc15/1a202c?text=Food+&+Hospitality';"></div><div class="p-6 md:p-8 flex flex-col flex-grow"><h3 class="text-2xl font-bold text-brand-text mb-3">Food & Hospitality</h3><p class="text-brand-text-muted mb-6 flex-grow">Creating memorable dining experiences, from beloved local restaurants like Godfathers and Henry Hurst to popular global franchises such as Nando's and Oporto. We are driven by our passion for exceptional food and warm service.</p><span class="font-medium text-gray-500 self-start">Quality Dining Experiences</span></div></div>
+                        <div class="reveal sector-card bg-brand-secondary rounded-lg shadow-lg overflow-hidden transition-all duration-300 hover:shadow-2xl hover:-translate-y-2 group flex flex-col" style="transition-delay: 150ms;"><div class="overflow-hidden rounded-t-lg"><img src="https://vr-group.com.au/wp-content/uploads/2025/05/pexels-photo-3423860-3423860-scaled.jpg" alt="Retail and Supermarkets" class="w-full h-56 object-cover transform transition-transform duration-500 group-hover:scale-110" onerror="this.onerror=null;this.src='https://placehold.co/600x400/10b981/1a202c?text=Retail+&+Supermarkets';"></div><div class="p-6 md:p-8 flex flex-col flex-grow"><h3 class="text-2xl font-bold text-brand-text mb-3">Retail & Supermarkets</h3><p class="text-brand-text-muted mb-6 flex-grow">Serving local communities in Melbourne and Launceston with convenience and care through our IGA Xpress stores. We focus on providing everyday essentials reliably and building strong neighbourhood connections.</p><span class="font-medium text-gray-500 self-start">Community Convenience</span></div></div>
+                        <div class="reveal sector-card bg-brand-secondary rounded-lg shadow-lg overflow-hidden transition-all duration-300 hover:shadow-2xl hover:-translate-y-2 group flex flex-col" style="transition-delay: 300ms;"><div class="overflow-hidden rounded-t-lg"><img src="https://vr-group.com.au/wp-content/uploads/2025/06/MILL-PARK2.jpg" alt="Construction and Services" class="w-full h-56 object-cover transform transition-transform duration-500 group-hover:scale-110" onerror="this.onerror=null;this.src='https://placehold.co/600x400/3b82f6/1a202c?text=Construction+&+Services';"></div><div class="p-6 md:p-8 flex flex-col flex-grow"><h3 class="text-2xl font-bold text-brand-text mb-3">Construction & Services</h3><p class="text-brand-text-muted mb-6 flex-grow">Through VR Constructions, we specialize in building high-quality commercial spaces and executing professional fit-outs. This division supports our diverse business portfolio and ensures functional, durable environments for growth.</p><span class="font-medium text-gray-500 self-start">Building for the Future</span></div></div>
+                     </div>
+                 </div>
+             </section>
+        </div>
+
+        <!-- Brands Page Content -->
+        <div id="brands-page" class="page-content">
+             <section id="brands" class="py-16 md:py-24 bg-brand-secondary">
+                 <div class="container mx-auto px-6">
+                     <div class="text-center max-w-3xl mx-auto mb-16 reveal">
+                         <span class="text-accent-red font-semibold uppercase tracking-wider">Our Portfolio</span>
+                         <h1 class="text-4xl md:text-5xl font-bold text-brand-text mt-2 mb-4">A Family of Trusted Brands</h1>
+                         <p class="text-xl text-brand-text-muted leading-relaxed">Explore the diverse range of businesses under the VR Group umbrella, from local favorites to internationally recognized franchises, each committed to our core values of quality and community.</p>
+                     </div>
+                     <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-8 md:gap-12 lg:gap-16 items-center justify-items-center reveal p-8 bg-brand-primary rounded-lg shadow-inner">
+                         <div class="text-center group"><img src="https://vr-group.com.au/wp-content/uploads/2025/05/nados-e1749794152910.png" alt="Nando's Logo" class="brand-logo max-h-20 mx-auto mb-2" onerror="this.outerHTML='<span class=\'font-semibold text-xl text-brand-text\'>Nando\\\'s</span>'"><p class="text-sm text-brand-text-muted group-hover:text-accent-yellow">South Melbourne</p></div>
+                         <div class="text-center group"><img src="https://vr-group.com.au/wp-content/uploads/2025/06/WhatsApp-Image-2025-06-11-at-11.51.30-AM-2-e1750081715892-150x150.jpeg" alt="Bam Bam Italian Logo" class="brand-logo max-h-20 rounded-full mx-auto mb-2" onerror="this.outerHTML='<span class=\'font-semibold text-xl text-brand-text\'>Bam Bam Italian</span>'"><p class="text-sm text-brand-text-muted group-hover:text-accent-yellow">South Melbourne</p></div>
+                         <div class="text-center group"><img src="https://vr-group.com.au/wp-content/uploads/2025/06/WhatsApp-Image-2025-06-07-at-1.18.57-AM-150x150.jpeg" alt="Godfathers Logo" class="brand-logo max-h-20 rounded-full mx-auto mb-2" onerror="this.outerHTML='<span class=\'font-semibold text-xl text-brand-text\'>Godfathers</span>'"><p class="text-sm text-brand-text-muted group-hover:text-accent-yellow">Briar Hill</p></div>
+                         <div class="text-center group"><img src="https://vr-group.com.au/wp-content/uploads/2025/06/WhatsApp-Image-2025-06-16-at-6.22.15-PM-e1750081846100-150x150.jpeg" alt="Henry Hurst Logo" class="brand-logo max-h-20 rounded-full mx-auto mb-2" onerror="this.outerHTML='<span class=\'font-semibold text-xl text-brand-text\'>Henry Hurst</span>'"><p class="text-sm text-brand-text-muted group-hover:text-accent-yellow">Hurstbridge</p></div>
+                         <div class="text-center group"><img src="https://vr-group.com.au/wp-content/uploads/2025/05/Patony-Pizza-500-%C3%97-500px.pdf-e1749816663698-300x280.png" alt="Patony Pizza Logo" class="brand-logo max-h-20 mx-auto mb-2" onerror="this.outerHTML='<span class=\'font-semibold text-xl text-brand-text\'>Patony Pizza</span>'"><p class="text-sm text-brand-text-muted group-hover:text-accent-yellow">Montmorency</p></div>
+                         <div class="text-center group"><img src="https://vr-group.com.au/wp-content/uploads/2025/05/iggggg.png" alt="IGA Xpress Logo" class="brand-logo max-h-16 mx-auto mb-2" onerror="this.outerHTML='<span class=\'font-semibold text-xl text-brand-text\'>IGA Xpress</span>'"><p class="text-sm text-brand-text-muted group-hover:text-accent-yellow">St Kilda Rd & Launceston</p></div>
+                         <div class="text-center group"><img src="https://vr-group.com.au/wp-content/uploads/2025/05/oporto-150x150.png" alt="Oporto Logo" class="brand-logo max-h-20 rounded-full mx-auto mb-2" onerror="this.outerHTML='<span class=\'font-semibold text-xl text-brand-text\'>Oporto</span>'"><p class="text-sm text-brand-text-muted group-hover:text-accent-yellow">South Melbourne</p></div>
+                         <div class="text-center group"><img src="https://vr-group.com.au/wp-content/uploads/2025/05/download-sb-300x134.png" alt="SpudBar Logo" class="brand-logo max-h-16 mx-auto mb-2" onerror="this.outerHTML='<span class=\'font-semibold text-xl text-brand-text\'>SpudBar</span>'"><p class="text-sm text-brand-text-muted group-hover:text-accent-yellow">South Melbourne</p></div>
+                         <div class="text-center group"><img src="https://vr-group.com.au/wp-content/uploads/2025/06/WhatsApp-Image-2025-06-16-at-6.46.44-PM-290x300.jpeg" alt="Galaxy Cafe Logo" class="brand-logo max-h-20 mx-auto mb-2" onerror="this.outerHTML='<span class=\'font-semibold text-xl text-brand-text\'>Galaxy Cafe</span>'"><p class="text-sm text-brand-text-muted group-hover:text-accent-yellow">Hyderabad, India</p></div>
+                     </div>
+                 </div>
+             </section>
+        </div>
+
+        <!-- Contact Page Content -->
+        <div id="contact-page" class="page-content">
+             <section id="contact" class="py-16 md:py-24 bg-gradient-to-br from-brand-secondary to-brand-primary text-brand-text reveal">
+                 <div class="container mx-auto px-6">
+                     <div class="text-center max-w-3xl mx-auto mb-16 reveal">
+                         <span class="text-accent-red font-semibold uppercase tracking-wider">Get In Touch</span>
+                         <h1 class="text-4xl md:text-5xl font-bold text-white mt-2 mb-4">Contact VR Group</h1>
+                         <p class="text-xl text-brand-text-muted leading-relaxed">We're always open to discussing partnerships, investments, or answering any questions you may have about our group and brands.</p>
+                     </div>
+                     <div class="grid md:grid-cols-2 gap-12 max-w-4xl mx-auto">
+                         <div class="reveal bg-brand-primary p-8 rounded-lg shadow-lg">
+                             <h3 class="text-2xl font-semibold text-white mb-6">Contact Details</h3>
+                             <ul class="space-y-6 text-brand-text-muted">
+                                 <li class="flex items-start"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-4 mt-1 text-accent-yellow flex-shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" /></svg><div><strong class="block text-white">Address:</strong><span>5 Arunta St, Reservoir, VIC, Australia</span></div></li>
+                                 <li class="flex items-start"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-4 mt-1 text-accent-yellow flex-shrink-0" viewBox="0 0 20 20" fill="currentColor"><path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" /><path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" /></svg><div><strong class="block text-white">Email:</strong><a href="mailto:vrgroup013@gmail.com" class="hover:text-accent-yellow transition-colors">vrgroup013@gmail.com</a></div></li>
+                                 <li class="flex items-start"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 mr-4 mt-1 text-accent-yellow flex-shrink-0" viewBox="0 0 20 20" fill="currentColor"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z" /></svg><div><strong class="block text-white">Phone:</strong><a href="tel:+61422422164" class="hover:text-accent-yellow transition-colors">+61 422 422 164</a></div></li>
+                             </ul>
+                         </div>
+                         <div class="reveal bg-brand-secondary p-8 rounded-lg shadow-lg text-brand-text" style="transition-delay: 150ms;">
+                             <h3 class="text-2xl font-semibold text-brand-text mb-6">Send Us a Message</h3>
+                             <p class="mb-4 text-brand-text-muted">Use the contact details provided or reach out via email for inquiries.</p>
+                             <p class="italic text-brand-text-muted opacity-75">(A contact form or map could be embedded here as an alternative).</p>
+                             <a href="mailto:vrgroup013@gmail.com" class="glowing-button mt-6 inline-block bg-accent-red text-white font-bold py-3 px-6 rounded-lg text-lg hover:bg-accent-red-dark transition-all transform hover:scale-105 shadow-md">Email Us</a>
+                         </div>
+                     </div>
+                 </div>
+             </section>
+        </div>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-brand-primary text-brand-text-muted pt-16 pb-8 border-t-4 border-accent-yellow">
+        <div class="container mx-auto px-6 grid md:grid-cols-3 gap-12 mb-12">
+            <div class="reveal">
+                <h3 class="text-2xl font-bold text-white mb-4">VR Group</h3>
+                <p class="leading-relaxed">A multi-industry business operating across food, retail, and construction in Australia. Committed to quality, innovation, and community since 2017.</p>
+                <div class="mt-6 flex space-x-4">
+                    <a href="#" class="text-brand-text-muted hover:text-accent-yellow transition-colors" aria-label="Facebook"><svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="M9 8h-3v4h3v12h5v-12h3.642l.358-4h-4v-1.667c0-.955.192-1.333 1.115-1.333h2.885v-5h-3.808c-3.596 0-5.192 1.583-5.192 4.615v3.385z"/></svg></a>
+                    <a href="#" class="text-brand-text-muted hover:text-accent-yellow transition-colors" aria-label="LinkedIn"><svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="M4.98 3.5c0 1.381-1.11 2.5-2.48 2.5s-2.48-1.119-2.48-2.5c0-1.38 1.11-2.5 2.48-2.5s2.48 1.12 2.48 2.5zm.02 4.5h-5v16h5v-16zm7.982 0h-4.968v16h4.969v-8.399c0-4.67 6.029-5.052 6.029 0v8.399h4.988v-10.131c0-7.88-8.922-7.59-11.018-3.714v-2.155z"/></svg></a>
+                    <a href="#" class="text-brand-text-muted hover:text-accent-yellow transition-colors" aria-label="Instagram"><svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg></a>
+                </div>
+            </div>
+            <div class="reveal" style="transition-delay: 150ms;">
+                <h3 class="text-xl font-semibold text-white mb-4">Quick Links</h3>
+                <ul class="space-y-3">
+                    <li><a href="#" onclick="showPage('home-page'); return false;" class="hover:text-accent-yellow transition-colors flex items-center group"><span class="group-hover:translate-x-1 transition-transform duration-200 mr-2 text-accent-yellow">&rarr;</span> Home</a></li>
+                    <li><a href="#" onclick="showPage('about-page'); return false;" class="hover:text-accent-yellow transition-colors flex items-center group"><span class="group-hover:translate-x-1 transition-transform duration-200 mr-2 text-accent-yellow">&rarr;</span> About Us</a></li>
+                    <li><a href="#" onclick="showPage('sectors-page'); return false;" class="hover:text-accent-yellow transition-colors flex items-center group"><span class="group-hover:translate-x-1 transition-transform duration-200 mr-2 text-accent-yellow">&rarr;</span> Our Sectors</a></li>
+                    <li><a href="#" onclick="showPage('brands-page'); return false;" class="hover:text-accent-yellow transition-colors flex items-center group"><span class="group-hover:translate-x-1 transition-transform duration-200 mr-2 text-accent-yellow">&rarr;</span> Our Brands</a></li>
+                    <li><a href="#" onclick="showPage('contact-page'); return false;" class="hover:text-accent-yellow transition-colors flex items-center group"><span class="group-hover:translate-x-1 transition-transform duration-200 mr-2 text-accent-yellow">&rarr;</span> Contact</a></li>
+                </ul>
+            </div>
+            <div class="reveal" style="transition-delay: 300ms;">
+                <h3 class="text-xl font-semibold text-white mb-4">Get in Touch</h3>
+                <ul class="space-y-4">
+                    <li class="flex items-start"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-3 mt-1 text-accent-yellow flex-shrink-0" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" /></svg><span>5 Arunta St, Reservoir, VIC</span></li>
+                    <li class="flex items-start"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-3 mt-1 text-accent-yellow flex-shrink-0" viewBox="0 0 20 20" fill="currentColor"><path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" /><path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" /></svg><a href="mailto:vrgroup013@gmail.com" class="hover:text-accent-yellow transition-colors">vrgroup013@gmail.com</a></li>
+                    <li class="flex items-start"><svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-3 mt-1 text-accent-yellow flex-shrink-0" viewBox="0 0 20 20" fill="currentColor"><path d="M2 3a1 1 0 011-1h2.153a1 1 0 01.986.836l.74 4.435a1 1 0 01-.54 1.06l-1.548.773a11.037 11.037 0 006.105 6.105l.774-1.548a1 1 0 011.059-.54l4.435.74a1 1 0 01.836.986V17a1 1 0 01-1 1h-2C7.82 18 2 12.18 2 5V3z" /></svg><a href="tel:+61422422164" class="hover:text-accent-yellow transition-colors">+61 422 422 164</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="container mx-auto px-6 mt-12 border-t border-brand-secondary pt-8 text-center text-sm">
+            <p class="text-brand-text-muted">&copy; <span id="current-year"></span> VR Group. All Rights Reserved. Designed with Creativity.</p>
+        </div>
+    </footer>
+
+    <!-- JavaScript -->
+    <script>
+         // --- Page Switching Logic ---
+         function showPage(pageIdToShow) {
+             const pages = document.querySelectorAll('.page-content');
+             pages.forEach(page => { page.classList.remove('active'); });
+             const pageToShow = document.getElementById(pageIdToShow);
+             if (pageToShow) { pageToShow.classList.add('active'); window.scrollTo(0, 0); }
+             updateNavActiveState(pageIdToShow);
+             closeMobileMenu(); // Close menu after page switch
+
+             // Check if the About page is being shown, and initialize its 3D scene if needed
+             if (pageIdToShow === 'about-page' && !aboutSceneInitialized) {
+                // Delay initialization slightly to ensure canvas is visible and has dimensions
+                setTimeout(() => { initAbout3D(); }, 50);
+             }
+         }
+
+         function updateNavActiveState(activePageId) {
+             const navLinks = document.querySelectorAll('.nav-link');
+             navLinks.forEach(link => { link.classList.toggle('active', link.dataset.page === activePageId); });
+         }
+
+         // --- Three.js Hero Background ---
+         let heroScene, heroCamera, heroRenderer, heroParticles, heroParticleSystem;
+         let mouseX = 0, mouseY = 0;
+         let windowHalfX = window.innerWidth / 2; // Updated dynamically
+         let windowHalfY = window.innerHeight / 2; // Updated dynamically
+
+         function initHero3D() {
+             const canvas = document.getElementById('hero-canvas');
+             if (!canvas) return;
+             const container = document.getElementById('hero-section');
+
+             heroScene = new THREE.Scene();
+             heroCamera = new THREE.PerspectiveCamera(75, container.clientWidth / container.clientHeight, 1, 1000);
+             heroCamera.position.z = 300;
+             heroRenderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true }); // Added antialias
+             heroRenderer.setSize(container.clientWidth, container.clientHeight);
+             heroRenderer.setPixelRatio(window.devicePixelRatio);
+
+             const particleCount = 5000;
+             const geometry = new THREE.BufferGeometry();
+             const positions = []; const colors = []; const color = new THREE.Color();
+             for (let i = 0; i < particleCount; i++) {
+                 positions.push(Math.random() * 2000 - 1000, Math.random() * 2000 - 1000, Math.random() * 2000 - 1000);
+                 const accentColors = [0xfacc15, 0xef4444, 0xe2e8f0];
+                 color.setHex(accentColors[Math.floor(Math.random() * accentColors.length)]);
+                 colors.push(color.r, color.g, color.b);
+             }
+             geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+             geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+             const material = new THREE.PointsMaterial({ size: 2.5, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, opacity: 0.7, depthWrite: false }); // Slightly smaller, less opaque
+             heroParticleSystem = new THREE.Points(geometry, material);
+             heroScene.add(heroParticleSystem);
+
+             document.addEventListener('mousemove', onHeroMouseMove, false);
+             window.addEventListener('resize', onHeroResize, false);
+             animateHero();
+         }
+
+         function onHeroResize() {
+            const container = document.getElementById('hero-section'); if (!container) return;
+            const width = container.clientWidth; const height = container.clientHeight;
+            windowHalfX = width / 2; // Update center calculation
+            windowHalfY = height / 2; // Update center calculation
+            heroCamera.aspect = width / height; heroCamera.updateProjectionMatrix();
+            heroRenderer.setSize(width, height);
+         }
+
+         function onHeroMouseMove(event) {
+             mouseX = (event.clientX - windowHalfX) / 2;
+             mouseY = (event.clientY - windowHalfY) / 2;
+         }
+
+         function animateHero() { requestAnimationFrame(animateHero); renderHero(); }
+
+         function renderHero() {
+             const time = Date.now() * 0.00005;
+             // Smoother camera movement
+             heroCamera.position.x += (mouseX - heroCamera.position.x) * 0.01;
+             heroCamera.position.y += (-mouseY - heroCamera.position.y) * 0.01;
+             heroCamera.lookAt(heroScene.position);
+             if (heroParticleSystem) { heroParticleSystem.rotation.y = time * 0.4; heroParticleSystem.rotation.x = time * 0.15; } // Slightly adjusted rotation speed
+             heroRenderer.render(heroScene, heroCamera);
+         }
+
+         // --- Three.js About Section "VR" Object ---
+         let aboutScene, aboutCamera, aboutRenderer, vrGroup, aboutCanvasElement;
+         let isDragging = false, previousMousePosition = { x: 0, y: 0 };
+         let aboutSceneInitialized = false;
+
+         function initAbout3D() {
+             if (aboutSceneInitialized) return;
+             aboutCanvasElement = document.getElementById('about-canvas');
+             if (!aboutCanvasElement) { console.error("About canvas not found"); return; }
+             const container = document.getElementById('about-3d-container');
+             if (!container) { console.error("About container not found"); return; }
+              // Check if container has valid dimensions
+              if (container.clientWidth === 0 || container.clientHeight === 0) {
+                 console.warn("About container has zero dimensions. Delaying init.");
+                 // Retry after a short delay, allows layout to potentially settle
+                 setTimeout(initAbout3D, 100);
+                 return;
+             }
+
+
+             aboutScene = new THREE.Scene();
+             const aspectRatio = container.clientWidth / container.clientHeight;
+             aboutCamera = new THREE.PerspectiveCamera(50, aspectRatio, 0.1, 1000);
+             aboutCamera.position.z = 100;
+             aboutRenderer = new THREE.WebGLRenderer({ canvas: aboutCanvasElement, alpha: true, antialias: true });
+             aboutRenderer.setSize(container.clientWidth, container.clientHeight);
+             aboutRenderer.setPixelRatio(window.devicePixelRatio);
+             const ambientLight = new THREE.AmbientLight(0xffffff, 0.7); // Slightly brighter ambient
+             aboutScene.add(ambientLight);
+             const directionalLight = new THREE.DirectionalLight(0xffffff, 0.9); // Slightly brighter directional
+             directionalLight.position.set(5, 10, 7.5);
+             aboutScene.add(directionalLight);
+             const vrMaterial = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.4, roughness: 0.5 }); // Adjusted material
+             vrGroup = new THREE.Group();
+             // V shape - slightly thicker
+             const vBar1 = new THREE.Mesh(new THREE.BoxGeometry(6, 26, 6), vrMaterial);
+             vBar1.position.set(-10, 0, 0); vBar1.rotation.z = Math.PI / 6.5; // Adjusted angle slightly
+             vrGroup.add(vBar1);
+             const vBar2 = new THREE.Mesh(new THREE.BoxGeometry(6, 26, 6), vrMaterial);
+             vBar2.position.set(-2.5, 0, 0); vBar2.rotation.z = -Math.PI / 6.5; // Adjusted angle slightly
+             vrGroup.add(vBar2);
+             // R shape - slightly thicker
+             const rBar = new THREE.Mesh(new THREE.BoxGeometry(6, 26, 6), vrMaterial);
+             rBar.position.set(10, 0, 0); vrGroup.add(rBar);
+             const rTopCurve = new THREE.Mesh(new THREE.TorusGeometry(6, 3, 16, 50, Math.PI), vrMaterial); // Half Torus, thicker tube
+             rTopCurve.position.set(10, 6, 0); rTopCurve.rotation.z = -Math.PI/2; vrGroup.add(rTopCurve);
+             const rLeg = new THREE.Mesh(new THREE.BoxGeometry(6, 14, 6), vrMaterial);
+             rLeg.position.set(14, -6.5, 0); // Adjusted position slightly
+             rLeg.rotation.z = -Math.PI / 6; vrGroup.add(rLeg);
+
+             vrGroup.scale.set(1.5, 1.5, 1.5);
+             aboutScene.add(vrGroup);
+
+             // Mouse interaction listeners
+             aboutCanvasElement.addEventListener('mousedown', (event) => { isDragging = true; previousMousePosition = { x: event.clientX, y: event.clientY }; });
+             document.addEventListener('mousemove', (event) => { if (!isDragging) return; const deltaMove = { x: event.clientX - previousMousePosition.x, y: event.clientY - previousMousePosition.y }; const deltaRotationQuaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(toRadians(deltaMove.y * 0.5), toRadians(deltaMove.x * 0.5), 0, 'XYZ')); vrGroup.quaternion.multiplyQuaternions(deltaRotationQuaternion, vrGroup.quaternion); previousMousePosition = { x: event.clientX, y: event.clientY }; });
+             document.addEventListener('mouseup', () => { isDragging = false; });
+             aboutCanvasElement.addEventListener('touchstart', (event) => { isDragging = true; previousMousePosition = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }, { passive: true });
+             document.addEventListener('touchmove', (event) => { if (!isDragging || !event.touches[0]) return; const deltaMove = { x: event.touches[0].clientX - previousMousePosition.x, y: event.touches[0].clientY - previousMousePosition.y }; const deltaRotationQuaternion = new THREE.Quaternion().setFromEuler(new THREE.Euler(toRadians(deltaMove.y * 0.5), toRadians(deltaMove.x * 0.5), 0, 'XYZ')); vrGroup.quaternion.multiplyQuaternions(deltaRotationQuaternion, vrGroup.quaternion); previousMousePosition = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }, { passive: true });
+             document.addEventListener('touchend', () => { isDragging = false; });
+             aboutCanvasElement.addEventListener('selectstart', (e) => e.preventDefault());
+
+             window.addEventListener('resize', onAboutResize, false);
+             animateAbout();
+             aboutSceneInitialized = true;
+             console.log("About 3D Scene Initialized");
+         }
+
+         function toRadians(degrees) { return degrees * (Math.PI / 180); }
+
+         function onAboutResize() {
+            const container = document.getElementById('about-3d-container'); if (!container || !aboutRenderer) return;
+            const width = container.clientWidth;
+             // Ensure height isn't 0 during resize, fallback to a minimum
+             const height = Math.max(container.clientHeight, 200);
+            aboutCamera.aspect = width / height; aboutCamera.updateProjectionMatrix();
+            aboutRenderer.setSize(width, height);
+         }
+
+         function animateAbout() {
+             if (!aboutSceneInitialized) return;
+             requestAnimationFrame(animateAbout);
+             if (!isDragging) { vrGroup.rotation.y += 0.003; vrGroup.rotation.x += 0.001; }
+             aboutRenderer.render(aboutScene, aboutCamera);
+         }
+
+         // --- Mobile Menu Helpers ---
+         function openMobileMenu() {
+            const mobileMenu = document.getElementById('mobile-menu');
+            if (mobileMenu) {
+                mobileMenu.classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    mobileMenu.classList.add('translate-x-0');
+                    mobileMenu.classList.remove('-translate-x-full');
+                });
+            }
+         }
+
+         function closeMobileMenu() {
+            const mobileMenu = document.getElementById('mobile-menu');
+            if (mobileMenu && mobileMenu.classList.contains('translate-x-0')) {
+                mobileMenu.classList.add('-translate-x-full');
+                mobileMenu.classList.remove('translate-x-0');
+                // Use a listener only if needed, otherwise rely on CSS
+                 mobileMenu.addEventListener('transitionend', () => {
+                     if (mobileMenu.classList.contains('-translate-x-full')) { // Double-check state
+                         mobileMenu.classList.add('hidden');
+                     }
+                 }, { once: true });
+            }
+         }
+
+         // --- Initialize on DOMContentLoaded ---
+         document.addEventListener('DOMContentLoaded', () => {
+            const menuButton = document.getElementById('menu-button');
+            const closeButton = document.getElementById('close-button');
+            const mobileNavLinks = document.querySelectorAll('#mobile-nav .mobile-link');
+
+            if (menuButton) { menuButton.addEventListener('click', openMobileMenu); }
+            if (closeButton) { closeButton.addEventListener('click', closeMobileMenu); }
+            // Corrected: Links should trigger showPage which closes the menu
+             mobileNavLinks.forEach(link => {
+                 link.addEventListener('click', (e) => {
+                     // The onclick attribute already calls showPage, which closes the menu.
+                     // No need for an additional closeMobileMenu call here unless onclick is removed.
+                     // closeMobileMenu(); // This line is redundant if onclick="showPage(...)" is used.
+                 });
+             });
+
+
+            const revealElements = document.querySelectorAll('.reveal');
+            const observer = new IntersectionObserver((entries) => { entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('reveal-visible'); }); }, { threshold: 0.1 });
+            revealElements.forEach(el => { observer.observe(el); });
+
+            const yearSpan = document.getElementById('current-year');
+            if(yearSpan) yearSpan.textContent = new Date().getFullYear();
+
+            showPage('home-page'); // Initialize default page
+            initHero3D(); // Initialize hero 3D background
+
+             // Initial check if About page is active and needs 3D init
+             if (document.getElementById('about-page').classList.contains('active')) {
+                 // Delay initialization slightly to ensure layout is stable
+                 setTimeout(() => { initAbout3D(); }, 50);
+             }
+        });
+    </script>
+
+</body>
+</html>
+
